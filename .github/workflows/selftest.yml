@@ -85,6 +85,22 @@ jobs:
           analyzers: "false"
       - run: test "${{ steps.vulnerable.outcome }}" = "failure"
 
+  clear-alert:
+    needs: [selftest, action]   # runs only when both passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Close the failure issue after a clean run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue list --label ops-alert --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title == "Weekly self-test failed") | .number' |
+          while read -r n; do gh issue close "$n" --comment "Self-test passed, closing: $run"; done
+
   keepalive:
     runs-on: ubuntu-latest
     if: always()
